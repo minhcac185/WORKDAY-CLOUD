@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2563eb"><title>WORKDAY Cloud</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--blue:#2563eb;--ink:#172033;--muted:#667085;--line:#e7eaf0;--bg:#f5f7fb;--green:#15803d;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:4}.head{max-width:1000px;margin:auto;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px}.brand{font-size:19px;font-weight:850}.brand span{color:var(--blue)}main{max-width:1000px;margin:22px auto;padding:0 16px 40px}.muted,.note{color:var(--muted)}.note{font-size:12px}.panel,.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}.panel h2{font-size:17px;margin:0 0 14px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.stat small{color:var(--muted)}.stat strong{display:block;font-size:23px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.full{grid-column:1/-1}label{display:block;font-weight:650;font-size:13px;margin:0 0 6px}input,select,textarea{width:100%;padding:11px;border:1px solid #d0d5dd;border-radius:9px;background:#fff;font:inherit}textarea{min-height:70px}.btn{border:0;border-radius:9px;padding:11px 14px;font-weight:700;cursor:pointer}.primary{background:var(--blue);color:#fff}.secondary{background:#eef2ff;color:#1d4ed8}.danger{background:#fff0ef;color:var(--red)}.dark{background:#172033;color:#fff}.btn:disabled{opacity:.5}.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}.tab{padding:9px 13px;border:1px solid var(--line);border-radius:9px;background:#fff}.tab.active{background:#eaf0ff;color:#1d4ed8;border-color:#b9ccff;font-weight:700}.hidden{display:none!important}.status{padding:10px;background:#f0fdf4;color:var(--green);border-radius:9px;margin-bottom:12px}.actions{display:flex;gap:10px;flex-wrap:wrap}.preview{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.preview img,.thumb{width:70px;height:70px;object-fit:cover;border-radius:8px}table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:10px 7px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted)}.table-wrap{overflow:auto}.tag{display:inline-block;background:#eaf0ff;color:#1d4ed8;border-radius:20px;padding:3px 8px;font-size:12px}.empty{text-align:center;padding:20px;color:var(--muted)}.auth{max-width:430px;margin:7vh auto}.auth h1{font-size:23px}.error{background:#fff0ef;color:#b42318;padding:10px;border-radius:8px;margin:10px 0}.ok{background:#f0fdf4;color:#166534;padding:10px;border-radius:8px;margin:10px 0}
+@media(max-width:650px){.grid{grid-template-columns:1fr 1fr}.fields{grid-template-columns:1fr}.full{grid-column:auto}main{margin-top:14px}}
+</style></head>
+<body>
+<header><div class="head"><div class="brand">WORK<span>DAY</span> CLOUD</div><div class="row"><span id="who" class="muted"></span><button id="logout" class="btn secondary hidden">Đăng xuất</button></div></div></header>
+<main>
+<section id="setup" class="panel hidden">
+<h2>Thiết lập kết nối</h2><p>Nhập Project URL và khóa anon/public của dự án Supabase. Thông tin này được lưu trên trình duyệt này.</p>
+<div class="fields"><div class="full"><label>Supabase Project URL</label><input id="cfgUrl" placeholder="https://xxxx.supabase.co"></div><div class="full"><label>Supabase anon / publishable key</label><input id="cfgKey" placeholder="sb_publishable_... hoặc anon key"></div></div>
+<button id="saveCfg" class="btn primary" style="margin-top:12px">Lưu cấu hình và kết nối</button><p class="note">Không nhập service_role key vào website.</p>
+</section>
+<section id="auth" class="auth panel hidden">
+<h1>Đăng nhập WORKDAY</h1><p class="muted">Dùng tài khoản riêng trên mỗi điện thoại.</p>
+<div class="fields"><div class="full"><label>Email</label><input id="email" type="email" autocomplete="username" placeholder="email@example.com"></div><div class="full"><label>Mật khẩu</label><input id="password" type="password" autocomplete="current-password" placeholder="Ít nhất 8 ký tự"></div></div>
+<div class="actions" style="margin-top:14px"><button id="login" class="btn primary">Đăng nhập</button><button id="signup" class="btn secondary">Tạo tài khoản</button></div>
+<div id="authMsg"></div><p class="note">Tạo hai tài khoản riêng. Tài khoản đầu tiên cần được gán vai trò admin trong SQL Editor theo hướng dẫn đi kèm.</p>
+</section>
+<section id="app" class="hidden">
+<div class="row"><div><h1 style="margin:0">Xin chào, <span id="displayName">bạn</span></h1><span class="muted" id="roleLabel"></span></div><span class="tag" id="syncLabel">Đang kết nối</span></div>
+<div class="grid">
+<div class="stat"><small>Ngày công tháng này</small><strong id="days">0</strong></div><div class="stat"><small>Tổng giờ đã ghi</small><strong id="hours">0h</strong></div><div class="stat"><small>Suất ăn tháng này</small><strong id="meals">0</strong></div><div class="stat"><small>Nhân viên</small><strong id="staffCount">1</strong></div>
+</div>
+<div class="tabs" id="tabs">
+<button class="tab active" data-page="attendance">Chấm công</button><button class="tab" data-page="meal">Ăn uống</button><button class="tab" data-page="history">Lịch sử</button><button class="tab admin-only hidden" data-page="people">Nhân viên</button>
+</div>
+<section id="attendance" class="panel page"><h2>Chấm công hôm nay</h2><div id="attStatus" class="status">Đang tải...</div><div class="actions"><button id="clockIn" class="btn primary">Bắt đầu làm · Giờ vào</button><button id="clockOut" class="btn dark">Kết thúc ca · Giờ ra</button></div>
+<div style="height:1px;background:var(--line);margin:18px 0"></div><h2>Gửi ảnh chấm công</h2><div class="fields"><div class="full"><label>Ảnh (có thể chọn nhiều)</label><input id="attFiles" type="file" accept="image/*" multiple></div><div class="full"><label>Ghi chú</label><textarea id="attNote" placeholder="Ca làm, tăng ca..."></textarea></div></div><button id="saveAtt" class="btn secondary" style="margin-top:12px">Gửi ảnh / ghi chú</button></section>
+<section id="meal" class="panel page hidden"><h2>Ghi nhận bữa ăn</h2><div class="fields"><div><label>Ngày</label><input id="mealDate" type="date"></div><div><label>Bữa ăn</label><select id="mealType"><option>Bữa sáng</option><option selected>Bữa trưa</option><option>Bữa tối</option><option>Ăn ca / tăng ca</option></select></div><div><label>Trạng thái</label><select id="mealStatus"><option>Đã ăn</option><option>Đã đăng ký</option><option>Không ăn</option></select></div><div><label>Chi phí (đồng)</label><input id="mealCost" type="number" min="0" placeholder="25000"></div><div class="full"><label>Ảnh bữa ăn / hóa đơn</label><input id="mealFiles" type="file" accept="image/*" multiple></div><div class="full"><label>Ghi chú</label><textarea id="mealNote"></textarea></div></div><button id="saveMeal" class="btn primary" style="margin-top:12px">Lưu bữa ăn</button></section>
+<section id="history" class="panel page hidden"><div class="row"><h2>Lịch sử chấm công và ăn uống</h2><button id="export" class="btn secondary">Xuất CSV</button></div><div class="table-wrap"><table><thead><tr><th>Nhân viên</th><th>Ngày</th><th>Loại</th><th>Chi tiết</th><th>Ảnh</th></tr></thead><tbody id="records"></tbody></table></div><div id="noRecords" class="empty">Chưa có dữ liệu.</div></section>
+<section id="people" class="panel page hidden"><h2>Danh sách nhân viên</h2><div class="table-wrap"><table><thead><tr><th>Email</th><th>Tên hiển thị</th><th>Vai trò</th></tr></thead><tbody id="peopleRows"></tbody></table></div></section>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id), today=()=>new Date().toLocaleDateString('en-CA');
+let sb=null,user=null,profile=null,attendance=[],meals=[],profiles=[],channel=null;
+const cfg=JSON.parse(localStorage.getItem('wd_supabase_cfg')||'null');
+function show(id,on=true){$(id).classList.toggle('hidden',!on)}
+function msg(s,ok=false){$('authMsg').innerHTML=`<div class="${ok?'ok':'error'}">${esc(s)}</div>`}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function dateText(d){return new Date(d+'T12:00:00').toLocaleDateString('vi-VN')}
+function timeText(t){return t?new Date(t).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}):'—'}
+function initClient(c){sb=window.supabase.createClient(c.url,c.key);start()}
+async function start(){
+ if(!sb){show('setup');return}
+ const {data:{session}}=await sb.auth.getSession();
+ if(session){user=session.user;await loadProfile();}else{show('auth');show('app',false);show('setup',false)}
+ sb.auth.onAuthStateChange(async(_event,session)=>{if(session){user=session.user;await loadProfile()}else{user=null;profile=null;show('app',false);show('auth');$('who').textContent=''}});
+}
+async function loadProfile(){
+ const {data,error}=await sb.from('profiles').select('*').eq('id',user.id).single();
+ if(error){show('auth');msg('Chưa tìm thấy hồ sơ. Hãy chạy đầy đủ file SQL và đăng nhập lại. '+error.message);return}
+ profile=data;$('who').textContent=user.email;$('displayName').textContent=profile.display_name||user.email;$('roleLabel').textContent=profile.role==='admin'?'Quản trị viên':'Nhân viên';show('auth',false);show('setup',false);show('app');
+ document.querySelectorAll('.admin-only').forEach(x=>x.classList.toggle('hidden',profile.role!=='admin'));
+ $('staffCount').textContent=profile.role==='admin'?'—':'1';
+ await refresh();
+ if(channel)await sb.removeChannel(channel);
+ channel=sb.channel('workday-live').on('postgres_changes',{event:'*',schema:'public',table:'attendance'},refresh).on('postgres_changes',{event:'*',schema:'public',table:'meals'},refresh).subscribe();
+}
+async function refresh(){
+ let aq=sb.from('attendance').select('*,profiles(display_name,email)').order('work_date',{ascending:false});
+ let mq=sb.from('meals').select('*,profiles(display_name,email)').order('meal_date',{ascending:false});
+ const [a,m]=await Promise.all([aq,mq]);if(a.error||m.error){$('syncLabel').textContent='Lỗi tải dữ liệu';return}
+ attendance=a.data||[];meals=m.data||[];$('syncLabel').textContent='Đã đồng bộ';
+ const month=today().slice(0,7),myA=attendance.filter(x=>x.work_date.startsWith(month)),myM=meals.filter(x=>x.meal_date.startsWith(month));
+ $('days').textContent=myA.filter(x=>x.clock_in).length;
+ let mins=0;myA.forEach(x=>{if(x.clock_in&&x.clock_out)mins+=(new Date(x.clock_out)-new Date(x.clock_in))/60000});
+ $('hours').textContent=(mins/60).toFixed(1)+'h';$('meals').textContent=myM.filter(x=>x.status!=='Không ăn').length;
+ const todayRow=attendance.find(x=>x.user_id===user.id&&x.work_date===today());
+ $('attStatus').textContent=!todayRow?'Bạn chưa bắt đầu ca hôm nay.':todayRow.clock_out?`Đã kết thúc ca: ${timeText(todayRow.clock_in)} – ${timeText(todayRow.clock_out)}.`:`Đã vào ca lúc ${timeText(todayRow.clock_in)}.`;
+ $('clockIn').disabled=!!todayRow?.clock_in;$('clockOut').disabled=!todayRow?.clock_in||!!todayRow?.clock_out;
+ renderRecords();if(profile.role==='admin')loadPeople();
+}
+async function uploadFiles(files,kind){
+ let paths=[];for(const f of [...files]){if(!f.type.startsWith('image/'))continue;if(f.size>8*1024*1024)throw Error('Mỗi ảnh tối đa 8 MB.');const safe=f.name.replace(/[^a-zA-Z0-9._-]/g,'_');const path=`${user.id}/${kind}/${Date.now()}_${Math.random().toString(36).slice(2)}_${safe}`;
+ const {error}=await sb.storage.from('workday-photos').upload(path,f,{contentType:f.type,upsert:false});if(error)throw error;paths.push(path)}
+ return paths;
+}
+async function photoLinks(paths){let out=[];for(const p of paths||[]){const {data,error}=await sb.storage.from('workday-photos').createSignedUrl(p,3600);out.push(error?'':data.signedUrl)}return out.filter(Boolean)}
+$('clockIn').onclick=async()=>{try{const {error}=await sb.from('attendance').upsert({user_id:user.id,work_date:today(),clock_in:new Date().toISOString()},{onConflict:'user_id,work_date'});if(error)throw error;await refresh()}catch(e){alert(e.message)}};
+$('clockOut').onclick=async()=>{try{const row=attendance.find(x=>x.user_id===user.id&&x.work_date===today());if(!row)return;const {error}=await sb.from('attendance').update({clock_out:new Date().toISOString()}).eq('id',row.id);if(error)throw error;await refresh()}catch(e){alert(e.message)}};
+$('saveAtt').onclick=async()=>{try{const files=$('attFiles').files,paths=await uploadFiles(files,'attendance');const row=attendance.find(x=>x.user_id===user.id&&x.work_date===today());if(row){const {error}=await sb.from('attendance').update({note:$('attNote').value,photo_paths:[...(row.photo_paths||[]),...paths]}).eq('id',row.id);if(error)throw error}else{const {error}=await sb.from('attendance').insert({user_id:user.id,work_date:today(),note:$('attNote').value,photo_paths:paths});if(error)throw error} $('attFiles').value='';$('attNote').value='';await refresh();alert('Đã gửi dữ liệu và ảnh lên hệ thống.')}catch(e){alert(e.message)}};
+$('saveMeal').onclick=async()=>{try{const paths=await uploadFiles($('mealFiles').files,'meals');const {error}=await sb.from('meals').insert({user_id:user.id,meal_date:$('mealDate').value||today(),meal_type:$('mealType').value,status:$('mealStatus').value,cost:Number($('mealCost').value)||0,note:$('mealNote').value,photo_paths:paths});if(error)throw error;$('mealFiles').value='';$('mealNote').value='';$('mealCost').value='';await refresh();alert('Đã lưu bữa ăn.')}catch(e){alert(e.message)}};
+function renderRecords(){let rows=[];attendance.forEach(x=>rows.push({name:x.profiles?.display_name||x.profiles?.email||'Nhân viên',date:x.work_date,type:'Chấm công',detail:`Vào ${timeText(x.clock_in)} · Ra ${timeText(x.clock_out)} ${x.note||''}`,paths:x.photo_paths||[]}));meals.forEach(x=>rows.push({name:x.profiles?.display_name||x.profiles?.email||'Nhân viên',date:x.meal_date,type:'Ăn uống',detail:`${x.meal_type} · ${x.status} · ${(x.cost||0).toLocaleString('vi-VN')}đ ${x.note||''}`,paths:x.photo_paths||[]}));rows.sort((a,b)=>b.date.localeCompare(a.date));$('records').innerHTML='';$('noRecords').classList.toggle('hidden',rows.length>0);
+ rows.forEach(async r=>{const tr=document.createElement('tr');tr.innerHTML=`<td>${esc(r.name)}</td><td>${dateText(r.date)}</td><td>${r.type}</td><td>${esc(r.detail)}</td><td class="muted">Đang tải ảnh…</td>`;$('records').appendChild(tr);const urls=await photoLinks(r.paths);tr.cells[4].innerHTML=urls.map(u=>`<a href="${u}" target="_blank" rel="noopener"><img class="thumb" src="${u}" alt="Ảnh đính kèm"></a>`).join('')||'—'})}
+async function loadPeople(){const {data,error}=await sb.from('profiles').select('display_name,email,role').order('email');if(error)return;$('staffCount').textContent=data.length;$('peopleRows').innerHTML=data.map(p=>`<tr><td>${esc(p.email)}</td><td>${esc(p.display_name||'')}</td><td>${p.role==='admin'?'Admin':'Nhân viên'}</td></tr>`).join('')}
+$('export').onclick=()=>{let rows=[['Nhân viên','Ngày','Loại','Chi tiết']];attendance.forEach(x=>rows.push([x.profiles?.display_name||x.profiles?.email,x.work_date,'Chấm công',`Vào ${x.clock_in||''}; Ra ${x.clock_out||''}; ${x.note||''}`]));meals.forEach(x=>rows.push([x.profiles?.display_name||x.profiles?.email,x.meal_date,'Ăn uống',`${x.meal_type}; ${x.status}; ${x.cost}; ${x.note||''}`]));const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='workday-bao-cao.csv';a.click();URL.revokeObjectURL(a.href)};
+document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.page').forEach(x=>x.classList.toggle('hidden',x.id!==b.dataset.page))});
+$('login').onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)msg(error.message)};
+$('signup').onclick=async()=>{const {data,error}=await sb.auth.signUp({email:$('email').value.trim(),password:$('password').value});if(error)msg(error.message);else msg(data.session?'Tạo tài khoản thành công.':'Đã gửi email xác nhận. Hãy xác nhận email rồi đăng nhập.',true)};
+$('logout').onclick=()=>sb.auth.signOut();
+$('saveCfg').onclick=()=>{const c={url:$('cfgUrl').value.trim(),key:$('cfgKey').value.trim()};if(!c.url||!c.key){alert('Nhập đủ URL và anon key.');return}localStorage.setItem('wd_supabase_cfg',JSON.stringify(c));location.reload()};
+$('mealDate').value=today();
+if(cfg){initClient(cfg)}else{show('setup');$('cfgUrl').value='';}
+show('logout',!!cfg);
+</script></body></html>
